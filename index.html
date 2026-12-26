@@ -1,0 +1,668 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Sort 2.0 智慧監控系統</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  font-family: Arial, sans-serif;
+  background: #eef3f8;
+  margin: 0;
+  padding: 18px;
+  color: #243447;
+}
+
+.card {
+  max-width: 650px;
+  margin: auto;
+  background: white;
+  padding: 22px;
+  border-radius: 16px;
+  box-shadow: 0 4px 15px #0002;
+}
+
+h1 { color: #1769aa; margin-bottom: 5px; }
+h2 { color: #1769aa; font-size: 20px; }
+
+label {
+  display: block;
+  margin-top: 15px;
+  font-weight: bold;
+}
+
+input, select, button {
+  width: 100%;
+  padding: 12px;
+  margin-top: 8px;
+  font-size: 16px;
+  border-radius: 8px;
+}
+
+input, select { border: 1px solid #aaa; }
+
+button {
+  border: 0;
+  background: #1769aa;
+  color: white;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:active { opacity: .8; }
+
+button.secondary { background: #607d8b; }
+button.danger { background: #c0392b; }
+button.success { background: #218c55; }
+
+.result {
+  background: #e8f4ff;
+  padding: 14px;
+  margin-top: 12px;
+  border-radius: 10px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.box {
+  background: #f1f5f9;
+  padding: 14px;
+  border-radius: 10px;
+  text-align: center;
+}
+
+.number {
+  font-size: 30px;
+  font-weight: bold;
+  color: #1769aa;
+}
+
+.status {
+  font-weight: bold;
+  font-size: 18px;
+}
+
+.green { color: #218c55; }
+.red { color: #c0392b; }
+.gray { color: #607d8b; }
+
+.small {
+  font-size: 13px;
+  color: #667788;
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid #ddd;
+  margin: 22px 0;
+}
+
+.log {
+  background: #f5f7fa;
+  padding: 10px;
+  margin-top: 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+</style>
+</head>
+
+<body>
+<div class="card">
+
+<h1>Smart Sort 2.0</h1>
+<p>智慧型自訂重量分類與監控系統</p>
+<p class="small">目前為模擬監控模式，尚未連接實體設備。</p>
+
+<hr>
+
+<h2>一、重量分類設定</h2>
+
+<label>選擇分類數量</label>
+<select id="mode">
+  <option value="2">2 類</option>
+  <option value="3">3 類</option>
+  <option value="4">4 類</option>
+</select>
+
+<div id="limits"></div>
+
+<button id="applyBtn">套用分類設定</button>
+
+<div class="result" id="ranges">請先設定重量區間。</div>
+
+<label>輸入測試重量（g）</label>
+<input id="weight" type="number" min="0" max="300" value="120">
+
+<button id="testBtn">測試分類並記錄數量</button>
+
+<div class="result" id="answer">等待測試……</div>
+
+<label>Arduino 設定資料</label>
+<div class="result" id="json">尚未產生資料。</div>
+
+<p class="small" id="saveStatus">尚未儲存設定</p>
+
+<hr>
+
+<h2>二、數量監控</h2>
+
+<div class="grid">
+  <div class="box">
+    <div>分類總數</div>
+    <div class="number" id="totalCount">0</div>
+    <div class="small">件</div>
+  </div>
+
+  <div class="box">
+    <div>目前分類模式</div>
+    <div class="number" id="currentMode">2 類</div>
+    <div class="small">自訂重量分類</div>
+  </div>
+</div>
+
+<div class="grid" id="countBoxes"></div>
+
+<button class="danger" id="resetCountBtn">清除分類數量</button>
+
+<hr>
+
+<h2>三、輸送帶監控</h2>
+
+<div class="grid">
+  <div class="box">
+    <div>輸送帶狀態</div>
+    <div class="status gray" id="beltStatus">已停止</div>
+  </div>
+
+  <div class="box">
+    <div>感測器狀態</div>
+    <div class="status green" id="sensorStatus">正常</div>
+  </div>
+</div>
+
+<button class="success" id="beltBtn">模擬啟動輸送帶</button>
+<button class="secondary" id="sensorBtn">模擬感測器異常</button>
+
+<p class="small" id="machineMessage">
+目前為模擬設備，按鈕只會改變網頁上的模擬狀態。
+</p>
+
+<hr>
+
+<h2>四、重量監控</h2>
+
+<div class="result">
+  最近一次測試重量：
+  <strong id="lastWeight">尚無資料</strong>
+  <br>
+  最近一次分類結果：
+  <strong id="lastCategory">尚無資料</strong>
+</div>
+
+<hr>
+
+<h2>五、異常紀錄</h2>
+
+<div id="alertLog">
+  <div class="log">目前沒有異常紀錄。</div>
+</div>
+
+<button class="secondary" id="clearLogBtn">清除異常紀錄</button>
+
+<hr>
+
+<p class="small">
+Smart Sort 2.0｜模擬監控版本
+<br>
+分類設定、數量及異常紀錄會儲存在目前瀏覽器。
+</p>
+
+</div>
+
+<script>
+const modeInput = document.getElementById("mode");
+const limitsArea = document.getElementById("limits");
+const rangesArea = document.getElementById("ranges");
+const answerArea = document.getElementById("answer");
+const jsonArea = document.getElementById("json");
+const saveStatus = document.getElementById("saveStatus");
+
+let limits = [100];
+let ready = false;
+
+let monitor = {
+  counts: [0, 0],
+  beltRunning: false,
+  sensorNormal: true,
+  lastWeight: null,
+  lastCategory: null,
+  logs: []
+};
+
+function createInputs(values = []) {
+  const count = Number(modeInput.value);
+  limitsArea.innerHTML = "";
+
+  for (let i = 1; i < count; i++) {
+    const label = document.createElement("label");
+    label.textContent = `第 ${i} 個重量分界（g）`;
+
+    const input = document.createElement("input");
+    input.type = "number";
+    input.id = `limit${i}`;
+    input.min = "1";
+    input.max = "299";
+    input.value = values[i - 1] ?? i * 80;
+
+    limitsArea.appendChild(label);
+    limitsArea.appendChild(input);
+  }
+
+  ready = false;
+  rangesArea.textContent = "請套用分類設定。";
+  answerArea.textContent = "等待測試……";
+}
+
+function saveSettings() {
+  const data = {
+    mode: Number(modeInput.value),
+    limits: limits
+  };
+
+  try {
+    localStorage.setItem(
+      "smartSortSettings",
+      JSON.stringify(data)
+    );
+    saveStatus.textContent = "設定已自動儲存";
+  } catch (error) {
+    saveStatus.textContent = "無法儲存設定";
+  }
+}
+
+function saveMonitor() {
+  try {
+    localStorage.setItem(
+      "smartSortMonitor",
+      JSON.stringify(monitor)
+    );
+    saveStatus.textContent = "分類設定與監控資料已儲存";
+  } catch (error) {
+    saveStatus.textContent = "監控資料儲存失敗";
+  }
+}
+
+function loadMonitor() {
+  try {
+    const saved = localStorage.getItem("smartSortMonitor");
+
+    if (!saved) return;
+
+    const data = JSON.parse(saved);
+
+    if (data && typeof data === "object") {
+      if (Array.isArray(data.counts) &&
+          data.counts.every(v => Number.isInteger(v) && v >= 0)) {
+        monitor.counts = data.counts.slice(0, 4);
+      }
+
+      if (typeof data.beltRunning === "boolean") {
+        monitor.beltRunning = data.beltRunning;
+      }
+
+      if (typeof data.sensorNormal === "boolean") {
+        monitor.sensorNormal = data.sensorNormal;
+      }
+
+      if (data.lastWeight === null ||
+          (typeof data.lastWeight === "number" &&
+           Number.isFinite(data.lastWeight))) {
+        monitor.lastWeight = data.lastWeight;
+      }
+
+      if (data.lastCategory === null ||
+          (Number.isInteger(data.lastCategory) &&
+           data.lastCategory >= 1 &&
+           data.lastCategory <= 4)) {
+        monitor.lastCategory = data.lastCategory;
+      }
+
+      if (Array.isArray(data.logs)) {
+        monitor.logs = data.logs
+          .filter(v => typeof v === "string")
+          .slice(0, 30);
+      }
+    }
+  } catch (error) {
+    console.log("讀取監控資料失敗");
+  }
+}
+
+function loadSettings() {
+  try {
+    const saved = localStorage.getItem("smartSortSettings");
+
+    if (!saved) {
+      createInputs();
+      return;
+    }
+
+    const data = JSON.parse(saved);
+
+    if (![2, 3, 4].includes(Number(data.mode)) ||
+        !Array.isArray(data.limits) ||
+        data.limits.length !== Number(data.mode) - 1 ||
+        !data.limits.every(Number.isInteger) ||
+        data.limits.some((v, i) =>
+          v < 1 || v > 299 ||
+          (i > 0 && v <= data.limits[i - 1])
+        )) {
+      createInputs();
+      return;
+    }
+
+    modeInput.value = data.mode;
+    createInputs(data.limits);
+    applySettings();
+
+  } catch (error) {
+    createInputs();
+    saveStatus.textContent = "讀取舊設定失敗，請重新設定";
+  }
+}
+
+function applySettings() {
+  const count = Number(modeInput.value);
+  const newLimits = [];
+
+  for (let i = 1; i < count; i++) {
+    const input = document.getElementById("limit" + i);
+    const value = Number(input.value);
+
+    if (!Number.isInteger(value) || value < 1 || value > 299) {
+      alert("重量分界必須是 1～299 的整數！");
+      return;
+    }
+
+    if (i > 1 && value <= newLimits[i - 2]) {
+      alert("重量分界必須由小到大！");
+      return;
+    }
+
+    newLimits.push(value);
+  }
+
+  limits = newLimits;
+  ready = true;
+
+  const oldCounts = monitor.counts;
+  monitor.counts = Array.from(
+    { length: count },
+    (_, i) => oldCounts[i] ?? 0
+  );
+
+  showRanges();
+
+  jsonArea.textContent = JSON.stringify({
+    command: "SET_SORT",
+    mode: count,
+    limits: limits
+  }, null, 2);
+
+  answerArea.textContent = "設定完成，可以測試重量。";
+
+  saveSettings();
+  saveMonitor();
+  renderMonitor();
+}
+
+function showRanges() {
+  let lines = [];
+  let lower = 0;
+
+  for (let i = 0; i <= limits.length; i++) {
+    const upper = i < limits.length ? limits[i] : 300;
+    lines.push(`第 ${i + 1} 類：${lower}～${upper}g`);
+    lower = upper + 1;
+  }
+
+  rangesArea.textContent = lines.join("\n");
+}
+
+function addLog(message) {
+  const time = new Date().toLocaleString("zh-TW");
+
+  monitor.logs.unshift(`[${time}] ${message}`);
+  monitor.logs = monitor.logs.slice(0, 30);
+
+  saveMonitor();
+  renderLogs();
+}
+
+function renderMonitor() {
+  const total = monitor.counts.reduce(
+    (sum, value) => sum + value, 0
+  );
+
+  document.getElementById("totalCount").textContent = total;
+  document.getElementById("currentMode").textContent =
+    `${monitor.counts.length} 類`;
+
+  const boxes = document.getElementById("countBoxes");
+  boxes.innerHTML = "";
+
+  monitor.counts.forEach((count, i) => {
+    const box = document.createElement("div");
+    box.className = "box";
+
+    const name = document.createElement("div");
+    name.textContent = `第 ${i + 1} 類`;
+
+    const number = document.createElement("div");
+    number.className = "number";
+    number.textContent = count;
+
+    const unit = document.createElement("div");
+    unit.className = "small";
+    unit.textContent = "件";
+
+    box.append(name, number, unit);
+    boxes.appendChild(box);
+  });
+
+  const belt = document.getElementById("beltStatus");
+  belt.textContent = monitor.beltRunning ? "運作中" : "已停止";
+  belt.className = "status " +
+    (monitor.beltRunning ? "green" : "gray");
+
+  const sensor = document.getElementById("sensorStatus");
+  sensor.textContent = monitor.sensorNormal ? "正常" : "異常";
+  sensor.className = "status " +
+    (monitor.sensorNormal ? "green" : "red");
+
+  document.getElementById("beltBtn").textContent =
+    monitor.beltRunning
+      ? "模擬停止輸送帶"
+      : "模擬啟動輸送帶";
+
+  document.getElementById("sensorBtn").textContent =
+    monitor.sensorNormal
+      ? "模擬感測器異常"
+      : "恢復感測器正常";
+
+  document.getElementById("lastWeight").textContent =
+    monitor.lastWeight === null
+      ? "尚無資料"
+      : `${monitor.lastWeight}g`;
+
+  document.getElementById("lastCategory").textContent =
+    monitor.lastCategory === null
+      ? "尚無資料"
+      : `第 ${monitor.lastCategory} 類`;
+}
+
+function renderLogs() {
+  const area = document.getElementById("alertLog");
+  area.innerHTML = "";
+
+  if (monitor.logs.length === 0) {
+    area.textContent = "目前沒有異常紀錄。";
+    return;
+  }
+
+  monitor.logs.forEach(message => {
+    const item = document.createElement("div");
+    item.className = "log";
+    item.textContent = message;
+    area.appendChild(item);
+  });
+}
+
+function testWeight() {
+  if (!ready) {
+    alert("請先套用分類設定！");
+    return;
+  }
+
+  const weight = Number(document.getElementById("weight").value);
+
+  if (!Number.isFinite(weight) || weight < 0 || weight > 300) {
+    alert("請輸入 0～300g 的重量！");
+    return;
+  }
+
+  let category = 1;
+
+  while (category <= limits.length &&
+         weight > limits[category - 1]) {
+    category++;
+  }
+
+  monitor.counts[category - 1]++;
+  monitor.lastWeight = weight;
+  monitor.lastCategory = category;
+
+  answerArea.textContent =
+    `${weight}g → 第 ${category} 類，數量已增加 1 件。`;
+
+  saveMonitor();
+  renderMonitor();
+}
+
+function toggleBelt() {
+  if (!monitor.beltRunning) {
+    if (!monitor.sensorNormal) {
+      alert("感測器異常，不能啟動輸送帶！");
+      addLog("啟動失敗：感測器異常。");
+      return;
+    }
+
+    monitor.beltRunning = true;
+    document.getElementById("machineMessage").textContent =
+      "模擬輸送帶目前正在運作。";
+    addLog("模擬輸送帶已啟動。");
+
+  } else {
+    monitor.beltRunning = false;
+    document.getElementById("machineMessage").textContent =
+      "模擬輸送帶目前已停止。";
+    addLog("模擬輸送帶已停止。");
+  }
+
+  saveMonitor();
+  renderMonitor();
+}
+
+function toggleSensor() {
+  monitor.sensorNormal = !monitor.sensorNormal;
+
+  if (!monitor.sensorNormal) {
+    monitor.beltRunning = false;
+
+    document.getElementById("machineMessage").textContent =
+      "警告：感測器異常，模擬輸送帶已停止。";
+
+    addLog("感測器異常！模擬輸送帶已停止。");
+
+    alert("感測器異常！模擬輸送帶已停止。");
+
+  } else {
+    document.getElementById("machineMessage").textContent =
+      "感測器已恢復正常，可再次啟動模擬輸送帶。";
+
+    addLog("感測器已恢復正常。");
+  }
+
+  saveMonitor();
+  renderMonitor();
+}
+
+function resetCounts() {
+  if (!confirm("確定要清除所有分類數量嗎？")) return;
+
+  monitor.counts = Array.from(
+    { length: monitor.counts.length },
+    () => 0
+  );
+
+  monitor.lastWeight = null;
+  monitor.lastCategory = null;
+
+  saveMonitor();
+  renderMonitor();
+
+  addLog("使用者已清除分類數量。");
+}
+
+function clearLogs() {
+  if (!confirm("確定要清除所有異常紀錄嗎？")) return;
+
+  monitor.logs = [];
+  saveMonitor();
+  renderLogs();
+}
+
+modeInput.addEventListener("change", () => {
+  createInputs();
+});
+
+document.getElementById("applyBtn")
+  .addEventListener("click", applySettings);
+
+document.getElementById("testBtn")
+  .addEventListener("click", testWeight);
+
+document.getElementById("beltBtn")
+  .addEventListener("click", toggleBelt);
+
+document.getElementById("sensorBtn")
+  .addEventListener("click", toggleSensor);
+
+document.getElementById("resetCountBtn")
+  .addEventListener("click", resetCounts);
+
+document.getElementById("clearLogBtn")
+  .addEventListener("click", clearLogs);
+
+loadMonitor();
+loadSettings();
+renderMonitor();
+renderLogs();
+</script>
+
+</body>
+</html>
